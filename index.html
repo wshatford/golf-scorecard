@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Golf Scorecard</title>
+  <meta name="theme-color" content="#0b0c0e" />
+  <style>
+    :root{
+      --bg:#0b0c0e; --card:#14161a; --ink:#e8eaed; --muted:#9aa0a6; --accent:#6dd58c; --warn:#ffb74d; --bad:#ff6e6e;
+      --ring: rgba(109,213,140,.35);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, sans-serif;}
+    .wrap{max-width:980px;margin:0 auto;padding:10px 10px 36px}
+    header{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+    h1{font-size:20px;margin:6px 0}
+    .card{background:var(--card);border:1px solid #23262b;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.2);padding:10px}
+    .row{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+    label{font-size:14px;color:var(--muted)}
+    input[type="text"], input[type="number"], textarea, select{font-size:12px;padding:2px 4px;
+      background:#0f1114;color:var(--ink);border:1px solid #22262c;border-radius:12px;outline:none;min-width:0
+    }
+    input:focus, textarea:focus, select:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--ring)}
+    button{appearance:none;border:1px solid #223026;background:#101417;color:#e8eaed;padding:6px 10px;border-radius:10px;cursor:pointer}
+    button:active{transform:translateY(1px)}
+    .grid{display:grid;gap:10px}
+    .grid.pars{grid-template-columns:repeat(auto-fill,minmax(68px,1fr))}
+    .tiny{font-size:12px;color:var(--muted)}
+    .table{width:100%;border-collapse:separate;border-spacing:0}
+    .table th,.table td{padding:2px 4px;border-bottom:1px solid #262a31;text-align:center;vertical-align:middle}
+    .table th{font-weight:600;color:#c6cad0;position:sticky;top:0;background:var(--card);}
+    .hole-cell{font-variant-numeric:tabular-nums}
+    .par-ok{color:var(--muted)}
+    .par-good{color:var(--accent)}
+    .par-warn{color:var(--warn)}
+    .par-bad{color:var(--bad)}
+    .count-btn{width:22px;height:22px;border-radius:8px;padding:4px 6px}
+    .pill{background:#0f1216;border:1px solid #2a2e35;border-radius:10px;padding:8px;text-align:center}
+    .pill strong{display:block;font-size:18px;margin-top:2px}
+    .muted{color:var(--muted)}
+    .sr{position:absolute;left:-10000px}
+    @media (max-width:900px){
+      .table th.player,.table td.player{position:sticky;left:0;background:var(--card);} .table th:first-child,.table td:first-child{z-index:2}
+    }
+    @media print{
+      body{background:#fff;color:#000}
+      .card, header{box-shadow:none;border:none}
+      .table th{position:static}
+      #btnInstall{display:none}
+    }
+    tr.totals-row td{background:#0f1114; font-weight:600}
+
+    /* Birdie/Eagle visual markers */
+    .score-num{display:inline-block;min-width:26px;text-align:center;font-variant-numeric:tabular-nums}
+    .circle{border:2px solid var(--ink);border-radius:50%;padding:0 2px}
+    .doublecircle{box-shadow:0 0 0 2px var(--ink),0 0 0 4px var(--ink);border-radius:50%;padding:0 2px}
+
+    /* install FAB (only shows when installable) */
+    .fab{position:fixed;right:16px;bottom:16px;z-index:999;background:#0f1512;border:1px solid #2a3f32;border-radius:999px;padding:10px 14px;font-weight:600}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Golf Scorecard</h1>
+    </header>
+    <button id="btnInstall" class="fab" hidden title="Install app">➕ Install</button>
+
+    <!-- Setup -->
+    <section class="card" aria-label="Setup">
+      <div class="row" style="justify-content:space-between">
+        <div class="row" style="gap:12px">
+          <div>
+            <label for="course">Course</label><br>
+            <input id="course" type="text" value="Ravenna" />
+          </div>
+          <div>
+            <label for="holes">Holes</label><br>
+            <select id="holes">
+              <option value="9">9</option>
+              <option value="18" selected>18</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <details style="margin-top:12px" open>
+        <summary><b>Players & Handicaps</b> <span class="tiny">(tokens = ⌊hcp/5⌋ per 9)</span></summary>
+        <div class="grid" style="grid-template-columns:repeat(4,1fr);gap:10px;margin-top:8px">
+          <div>
+            <label>Name</label><br><input id="p0name" value="Will">
+            <div class="row" style="margin-top:6px">
+              <label class="sr" for="p0hcp">HCP</label><input id="p0hcp" type="number" value="31" min="0" style="width:80px">
+              <label class="sr" for="p0sex">Sex</label><select id="p0sex"><option>M</option><option>F</option></select>
+            </div>
+          </div>
+          <div>
+            <label>Name</label><br><input id="p1name" value="Debra">
+            <div class="row" style="margin-top:6px">
+              <label class="sr" for="p1hcp">HCP</label><input id="p1hcp" type="number" value="40" min="0" style="width:80px">
+              <label class="sr" for="p1sex">Sex</label><select id="p1sex"><option>F</option><option>M</option></select>
+            </div>
+          </div>
+          <div>
+            <label>Name</label><br><input id="p2name" value="John">
+            <div class="row" style="margin-top:6px">
+              <label class="sr" for="p2hcp">HCP</label><input id="p2hcp" type="number" value="18" min="0" style="width:80px">
+              <label class="sr" for="p2sex">Sex</label><select id="p2sex"><option>M</option><option>F</option></select>
+            </div>
+          </div>
+          <div>
+            <label>Name</label><br><input id="p3name" value="Loma">
+            <div class="row" style="margin-top:6px">
+              <label class="sr" for="p3hcp">HCP</label><input id="p3hcp" type="number" value="30" min="0" style="width:80px">
+              <label class="sr" for="p3sex">Sex</label><select id="p3sex"><option>M</option><option>F</option></select>
+            </div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- Summary / Tokens -->
+    <section class="card" aria-label="Round summary">
+      <div class="row" style="justify-content:space-between;align-items:flex-end">
+        <div>
+          <div class="muted">Course</div>
+          <div id="courseName" style="font-size:18px;font-weight:600">—</div>
+          <div class="tiny">Birdie bonus: −1 (only if no Token used). One Token per hole. Unused Tokens per 9: −1 each from total.</div>
+        </div>
+      </div>
+      <div id="tokenPanel" class="grid" style="grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px"></div>
+    </section>
+
+    <!-- Score table -->
+    <section class="card" aria-label="Scorecard">
+      <div style="overflow:auto">
+        <table class="table" id="scoreTable" role="grid" aria-label="Hole scores">
+          <thead>
+            <tr>
+              <th>Hole</th>
+              <th>Par</th>
+              <th class="player">Will</th>
+              <th class="player">Debra</th>
+              <th class="player">John</th>
+              <th class="player">Loma</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Notes">
+      <label for="notes">Notes (optional)</label>
+      <textarea id="notes" rows="3" placeholder="Windy today…"></textarea>
+    </section>
+
+    <!-- Hole pars editor moved to bottom, compact -->
+    <section class="card tiny" aria-label="Hole Pars">
+      <details>
+        <summary><b>Hole Pars</b> (tap to edit)</summary>
+        <div id="parGrid" class="grid pars" style="margin-top:6px"></div>
+      </details>
+    </section>
+  </div>
+
+  <script>
+    // ---------- PWA bootstrap: create manifest & service worker from this single file ----------
+    (function(){
+      const manifest = {$1display: "standalone", scope: ".",
+        background_color: "#0b0c0e",
+        theme_color: "#0b0c0e",
+        icons: [] // will be injected below
+      };
+      // Create simple in-memory icons so install has proper artwork
+      function makeIcon(size){
+        const c=document.createElement('canvas'); c.width=c.height=size; const g=c.getContext('2d');
+        g.fillStyle='#0b0c0e'; g.fillRect(0,0,size,size);
+        // green circle
+        g.beginPath(); g.arc(size/2,size/2,size*0.42,0,Math.PI*2); g.fillStyle='#2ea36a'; g.fill();
+        // golf ball
+        g.beginPath(); g.arc(size*0.5,size*0.42,size*0.16,0,Math.PI*2); g.fillStyle='#ffffff'; g.fill();
+        return c.toDataURL('image/png');
+      }
+      const icon192 = makeIcon(192);
+      const icon512 = makeIcon(512);
+      manifest.icons = [
+        {src: icon192, sizes: '192x192', type: 'image/png', purpose:'any maskable'},
+        {src: icon512, sizes: '512x512', type: 'image/png', purpose:'any maskable'}
+      ];
+      const mBlob = new Blob([JSON.stringify(manifest)], {type:'application/manifest+json'});
+      const mUrl = URL.createObjectURL(mBlob);
+      const link = document.createElement('link');
+      link.rel='manifest'; link.href=mUrl; document.head.appendChild(link);
+
+      const swCode = `
+        const CACHE='golf-pwa-v1';
+        const ASSETS=['./','./'];
+        self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)))});
+        self.addEventListener('activate',e=>{e.waitUntil(self.clients.claim())});
+        self.addEventListener('fetch',e=>{e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)))})
+      `;
+      if('serviceWorker' in navigator){
+        const swBlob = new Blob([swCode], {type:'text/javascript'});
+        const swUrl = URL.createObjectURL(swBlob);
+        navigator.serviceWorker.register(swUrl).catch(()=>{});
+      }
+      // If install won't be available (not https/localhost), show a tiny hint
+      if(location.protocol!=='https:' && location.hostname!=='localhost'){
+        const note=document.createElement('div');
+        note.className='card tiny';
+        note.textContent='Install requires https or localhost. For phone install, publish to https (e.g. GitHub Pages) or use a tunnel (e.g. Cloudflare).';
+        const wrap=document.querySelector('.wrap');
+        if(wrap){ wrap.insertBefore(note, wrap.firstElementChild?.nextSibling || wrap.firstChild); }
+      }
+    })();
+
+    // ---------- Safe getters (define BEFORE any use) ----------
+    let deferredPrompt = null;
+    const getEl = (id)=>document.getElementById(id);
+    function safeText(id, fallback){
+      const el = getEl(id);
+      const raw = (el && typeof el.value === 'string') ? el.value : '';
+      const t = raw.trim();
+      return t.length > 0 ? t : fallback;
+    }
+    function safeNumber(id, fallback){
+      const el = getEl(id);
+      const n = Number(el ? el.value : NaN);
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    // ---------- App state (ephemeral only) ----------
+    const defaultPars = [4,5,3,4,5,3,4,4,3,4,3,4,5,4,4,3,4,5];
+
+    const state = {
+      course: 'Ravenna',
+      holes: 18,
+      pars: [...defaultPars],
+      players: [
+        {name:'Will', sex:'M', hcp:31},
+        {name:'Debra', sex:'F', hcp:40},
+        {name:'John', sex:'M', hcp:18},
+        {name:'Loma', sex:'F', hcp:30},
+      ],
+      strokes: Array.from({length:4},()=>Array(18).fill(null)),
+      tokens: Array.from({length:4},()=>Array.from({length:18},()=>({type:'none'}))),
+    };
+
+    // Cache element refs AFTER DOM is ready
+    let els = {};
+    function grabEls(){
+      els = {
+        course: getEl('course'),
+        holes: getEl('holes'),
+        parGrid: getEl('parGrid'),
+        courseName: getEl('courseName'),
+        tbody: getEl('tbody'),
+        btnInstall: getEl('btnInstall'),
+        tokenPanel: getEl('tokenPanel')
+      };
+    }
+
+    function buildParGrid(n){
+      if(!els.parGrid){ return; }
+      els.parGrid.innerHTML = '';
+      for(let i=1;i<=n;i++){
+        const wrap = document.createElement('div');
+        const lab = document.createElement('label'); lab.className='tiny'; lab.textContent=`Hole ${i}`;
+        const input = document.createElement('input'); input.type='number'; input.min='3'; input.max='6'; input.step='1';
+        input.value = (state.pars[i-1] ?? 4);
+        input.dataset.idx = String(i-1);
+        input.addEventListener('input', ()=>{
+          const idx = Number(input.dataset.idx);
+          const val = clampInt(input.value,3,6);
+          state.pars[idx] = (val === null ? 4 : val);
+          render();
+        });
+        wrap.append(lab, document.createElement('br'), input);
+        els.parGrid.appendChild(wrap);
+      }
+    }
+    function clampInt(v,min,max){
+      const n = Math.round(Number(v));
+      if(!Number.isFinite(n)) return null;
+      return Math.max(min, Math.min(max, n));
+    }
+
+    // ---------- Live wiring ----------
+    function wireLiveHcp(){
+      for(let p=0;p<4;p++){
+        const inp = getEl('p'+p+'hcp');
+        if(inp){
+          const onHcpChange = ()=>{
+            const v = Math.max(0, Number(inp.value||0));
+            state.players[p].hcp = Number.isFinite(v) ? v : 0;
+            renderTokenPanel();
+            renderSummary();
+          };
+          inp.addEventListener('input', onHcpChange);
+          inp.addEventListener('change', onHcpChange);
+        }
+      }
+    }
+
+    function wireLiveIdentity(){
+      for(let p=0;p<4;p++){
+        const nameEl = getEl('p'+p+'name');
+        const sexEl  = getEl('p'+p+'sex');
+        if(nameEl){
+          const onName = ()=>{
+            const t = String(nameEl.value||'').trim();
+            state.players[p].name = t.length ? t : state.players[p].name;
+            render();
+          };
+          nameEl.addEventListener('input', onName);
+          nameEl.addEventListener('change', onName);
+        }
+        if(sexEl){
+          const defaultHcpFor = (sx)=> sx==='F'?30:18;
+          sexEl.addEventListener('change', ()=>{
+            const v = String(sexEl.value||'M');
+            state.players[p].sex = (v==='F'?'F':'M');
+            // auto default hcp on sex change
+            const d = defaultHcpFor(state.players[p].sex);
+            state.players[p].hcp = d;
+            const hcpInp = getEl('p'+p+'hcp'); if(hcpInp) hcpInp.value=String(d);
+            renderTokenPanel();
+          });
+        }
+      }
+    }
+
+    function wireSetupListeners(){
+      // Live course name
+      if(els.course){
+        const onCourse = ()=>{
+          state.course = String(els.course.value||'').trim() || 'Ravenna';
+          if(els.courseName){ els.courseName.textContent = state.course; }
+        };
+        els.course.addEventListener('input', onCourse);
+        els.course.addEventListener('change', onCourse);
+      }
+
+      // Live holes (9/18) — rebuild grids & arrays
+      if(els.holes){
+        const onHoles = ()=>{
+          const n = Number(els.holes.value||18);
+          state.holes = (n===9||n===18)? n : 18;
+          for(let i=state.pars.length;i<state.holes;i++){ state.pars[i] = defaultPars[i] ?? 4; }
+          state.pars.length = state.holes;
+          for(let p=0;p<4;p++){
+            const prevLen = state.strokes[p].length;
+            state.strokes[p].length = state.holes;
+            for(let i=prevLen;i<state.holes;i++){ state.strokes[p][i] = state.pars[i]; }
+            state.tokens[p].length = state.holes;
+            for(let i=0;i<state.holes;i++){ if(!state.tokens[p][i]) state.tokens[p][i] = {type:'none'}; }
+          }
+          buildParGrid(state.holes);
+          const inputs = els.parGrid ? els.parGrid.querySelectorAll('input') : [];
+          inputs.forEach((i,idx)=>{ i.value = String(state.pars[idx] ?? 4); });
+          render();
+        };
+        els.holes.addEventListener('change', onHoles);
+        els.holes.addEventListener('input', onHoles);
+      }
+    }
+
+    // ---------- UI builders ----------
+    function buildTable(){
+      const ths = document.querySelectorAll('#scoreTable thead th');
+      if(ths.length>=6){
+        ths[2].textContent = state.players[0].name;
+        ths[3].textContent = state.players[1].name;
+        ths[4].textContent = state.players[2].name;
+        ths[5].textContent = state.players[3].name;
+      }
+      if(!els.tbody){ return; }
+      els.tbody.innerHTML='';
+      const n = state.holes;
+      for(let i=0;i<n;i++){
+        const tr=document.createElement('tr');
+        const par=state.pars[i];
+        const tdHole = document.createElement('td'); tdHole.className='hole-cell'; tdHole.textContent=String(i+1); tr.appendChild(tdHole);
+        const tdPar  = document.createElement('td'); tdPar.textContent=String(par); tr.appendChild(tdPar);
+        for(let p=0;p<4;p++){
+          const td = document.createElement('td'); td.className='player';
+          td.appendChild(playerCell(p,i));
+          tr.appendChild(td);
+        }
+        els.tbody.appendChild(tr);
+        if(i===8 && n>=9){
+          const ftr=document.createElement('tr'); ftr.className='totals-row';
+          ftr.innerHTML = `
+            <td class="hole-cell"><strong>F9</strong></td>
+            <td id="tot_f9_par" class="par-ok">—</td>
+            <td id="tot_f9_p0">—</td>
+            <td id="tot_f9_p1">—</td>
+            <td id="tot_f9_p2">—</td>
+            <td id="tot_f9_p3">—</td>`;
+          els.tbody.appendChild(ftr);
+        }
+      }
+      const btr=document.createElement('tr'); btr.className='totals-row';
+      btr.innerHTML = `
+        <td class="hole-cell"><strong>B9</strong></td>
+        <td id="tot_b9_par" class="par-ok">—</td>
+        <td id="tot_b9_p0">—</td>
+        <td id="tot_b9_p1">—</td>
+        <td id="tot_b9_p2">—</td>
+        <td id="tot_b9_p3">—</td>`;
+      els.tbody.appendChild(btr);
+
+      const t18=document.createElement('tr'); t18.className='totals-row';
+      t18.innerHTML = `
+        <td class="hole-cell"><strong>18</strong></td>
+        <td id="tot_18_par" class="par-ok">—</td>
+        <td id="tot_18_p0">—</td>
+        <td id="tot_18_p1">—</td>
+        <td id="tot_18_p2">—</td>
+        <td id="tot_18_p3">—</td>`;
+      els.tbody.appendChild(t18);
+    }
+
+    function playerCell(p,i){
+      const par = state.pars[i];
+      const cell = document.createElement('div');
+
+      const row1 = document.createElement('div'); row1.className='row';
+      const minus = document.createElement('button'); minus.className='count-btn'; minus.textContent='−';
+      const span = document.createElement('span'); span.className='score-num'; span.id=`st_${p}_${i}`; span.textContent=String(state.strokes[p][i] === null ? par : state.strokes[p][i]);
+      const plus = document.createElement('button'); plus.className='count-btn'; plus.textContent='+';
+      minus.addEventListener('click', ()=>bump(p,i,-1)); plus.addEventListener('click', ()=>bump(p,i,1));
+      row1.append(minus,span,plus);
+
+      const row2 = document.createElement('div'); row2.className='row';
+      const sel = document.createElement('select'); sel.id=`tok_${p}_${i}`;
+      ['none','mercy','doover'].forEach(v=>{ const o=document.createElement('option'); o.value=v; o.textContent=v; sel.appendChild(o);});
+      sel.value = state.tokens[p][i].type;
+      sel.addEventListener('change', ()=>{ state.tokens[p][i].type=sel.value; updateAdjAndDelta(p,i); renderSummary();});
+      row2.append(sel);
+
+      const row3 = document.createElement('div'); row3.className='tiny'; row3.style.marginTop='2px'; row3.id=`delta_${p}_${i}`;
+      const adjLine = document.createElement('div'); adjLine.className='tiny'; adjLine.style.marginTop='2px'; adjLine.id=`adj_${p}_${i}`;
+      cell.append(row1,row2,row3,adjLine);
+      updateAdjAndDelta(p,i);
+      return cell;
+    }
+
+    function bump(p,i,delta){
+      const base = (state.strokes[p][i] === null ? (state.pars[i] || 1) : state.strokes[p][i]);
+      state.strokes[p][i] = Math.max(1, base + delta);
+      const stEl = getEl(`st_${p}_${i}`);
+      if(stEl){ stEl.textContent = String(state.strokes[p][i]); }
+      updateAdjAndDelta(p,i); renderSummary();
+    }
+
+    function adjustedScore(p,i){
+      const s = (state.strokes[p][i] === null ? state.pars[i] : state.strokes[p][i]);
+      const par = state.pars[i];
+      const t = state.tokens[p][i]?.type || 'none';
+      let adj = s;
+      if(t==='mercy') adj = Math.max(1, s-1);
+      if(t==='none' && s === par-1) adj = Math.max(1, s-1);
+      return adj;
+    }
+
+    function updateAdjAndDelta(p,i){
+      const s = (state.strokes[p][i] === null ? state.pars[i] : state.strokes[p][i]);
+      const par = state.pars[i];
+      const d = s - par;
+      const deltaEl = getEl(`delta_${p}_${i}`);
+      if(deltaEl){
+        deltaEl.textContent = `Shot vs Par: ${d===0? 'E' : (d>0? '+'+d : d)}`;
+        deltaEl.className = 'tiny ' + (d===0? 'par-ok' : (d<0? 'par-good' : (d===1? 'par-warn':'par-bad')));
+      }
+      const adjEl = getEl(`adj_${p}_${i}`);
+      if(adjEl){
+        const adj = adjustedScore(p,i);
+        const numEl = getEl(`st_${p}_${i}`);
+        if(numEl){
+          numEl.classList.remove('circle','doublecircle');
+          if(adj === par-1) numEl.classList.add('circle');
+          if(adj <= par-2) numEl.classList.add('doublecircle');
+        }
+        adjEl.textContent = `Adjusted: ${adj}`;
+        adjEl.dataset.adj = String(adj);
+      }
+    }
+
+    function tokensPerNineFor(player){
+      const h = (player && Number.isFinite(Number(player.hcp))) ? Number(player.hcp) : 0;
+      return Math.floor(h/5);
+    }
+
+    function perPlayerTotals(){
+      const n = state.holes;
+      const totals = Array.from({length:4},()=>({f9:0,b9:0,t18:0, parF9:0, parB9:0, usedF:0, usedB:0}));
+      for(let i=0;i<Math.min(9,n);i++){
+        for(let p=0;p<4;p++){
+          totals[p].f9 += adjustedScore(p,i);
+          totals[p].parF9 += state.pars[i];
+          if(state.tokens[p][i] && state.tokens[p][i].type!=='none') totals[p].usedF++;
+        }
+      }
+      for(let i=9;i<n;i++){
+        for(let p=0;p<4;p++){
+          totals[p].b9 += adjustedScore(p,i);
+          totals[p].parB9 += state.pars[i];
+          if(state.tokens[p][i] && state.tokens[p][i].type!=='none') totals[p].usedB++;
+        }
+      }
+      for(let p=0;p<4;p++){
+        const per9 = tokensPerNineFor(state.players[p]);
+        totals[p].f9 -= Math.max(0, per9 - totals[p].usedF);
+        totals[p].b9 -= Math.max(0, per9 - totals[p].usedB);
+        totals[p].t18 = totals[p].f9 + totals[p].b9;
+      }
+      const parF9 = Array.from({length:Math.min(9,n)},(_,i)=>state.pars[i]).reduce((a,b)=>a+b,0);
+      const parB9 = n>9 ? Array.from({length:n-9},(_,k)=>state.pars[9+k]).reduce((a,b)=>a+b,0) : 0;
+      return {totals, parF9, parB9};
+    }
+
+    function updateTotalsRow(){
+      const {totals, parF9, parB9} = perPlayerTotals();
+      const f9par = getEl('tot_f9_par'); if(f9par) f9par.textContent = String(parF9||'—');
+      const b9par = getEl('tot_b9_par'); if(b9par) b9par.textContent = parB9? String(parB9) : '—';
+      const t18par = getEl('tot_18_par'); if(t18par) t18par.textContent = (parF9 + (parB9||0))? String(parF9 + (parB9||0)) : '—';
+      for(let p=0;p<4;p++){
+        const f = getEl(`tot_f9_p${p}`); if(f) f.textContent = totals[p].f9? String(totals[p].f9) : '—';
+        const b = getEl(`tot_b9_p${p}`); if(b) b.textContent = (state.holes>9? String(totals[p].b9) : '—');
+        const t = getEl(`tot_18_p${p}`); if(t) t.textContent = (state.holes>9? String(totals[p].t18) : String(totals[p].f9));
+      }
+    }
+
+    function renderTokenPanel(){
+      if(!els.tokenPanel){ return; }
+      els.tokenPanel.innerHTML='';
+      for(let p=0;p<4;p++){
+        const per9 = tokensPerNineFor(state.players[p]);
+        let usedFront=0, usedBack=0;
+        for(let i=0;i<Math.min(9,state.holes);i++) if(state.tokens[p][i] && state.tokens[p][i].type!=='none') usedFront++;
+        for(let i=9;i<state.holes;i++) if(state.tokens[p][i] && state.tokens[p][i].type!=='none') usedBack++;
+        const unusedFront = Math.max(0, per9-usedFront);
+        const unusedBack  = state.holes>9 ? Math.max(0, per9-usedBack) : 0;
+
+        const card = document.createElement('div'); card.className='pill';
+        const name = document.createElement('div'); name.textContent=state.players[p].name; name.style.fontWeight='600'; card.appendChild(name);
+        const rowA = document.createElement('div'); rowA.className='tiny'; rowA.textContent=`Tokens per 9: ${per9}`; card.appendChild(rowA);
+        const rowB = document.createElement('div'); rowB.className='tiny'; rowB.textContent=`Front used: ${usedFront} • Unused: ${unusedFront}`; card.appendChild(rowB);
+        const rowC = document.createElement('div'); rowC.className='tiny'; rowC.textContent=`Back used: ${usedBack} • Unused: ${unusedBack}`; card.appendChild(rowC);
+        els.tokenPanel.appendChild(card);
+      }
+    }
+
+    function renderSummary(){ updateTotalsRow(); }
+
+    // ---------- Self-tests ----------
+    function runTests(){
+      // backup round state so tests don't dirty the live UI
+      const backupTokens = JSON.parse(JSON.stringify(state.tokens));
+      const backupStrokes = JSON.parse(JSON.stringify(state.strokes));
+      const results = [];
+      // Test 1: critical elements exist (totals rows)
+      ;['courseName','parGrid','tbody','tot_f9_p0','tot_b9_p0','tot_18_p0'].forEach(id=>{
+        const ok = !!getEl(id);
+        results.push(`DOM #${id} exists: ${ok ? 'OK' : 'FAIL'}`);
+      });
+      // Test 2: render() no-throw
+      let threw = false;
+      try { render(); } catch(e){ threw = true; console.error(e); }
+      const cn = getEl('courseName');
+      results.push(`render() no-throw: ${threw ? 'FAIL' : 'OK'}`);
+      results.push(`courseName text populated: ${(cn && cn.textContent && cn.textContent.length>0) ? 'OK' : 'WARN'}`);
+      // Test 3: bump() updates shot and adjusted
+      const beforeShot = (getEl('st_0_0') ? getEl('st_0_0').textContent : undefined);
+      const beforeAdj  = (getEl('adj_0_0') ? getEl('adj_0_0').dataset.adj : undefined);
+      try { bump(0,0,1); } catch(e) { results.push('bump() threw: FAIL'); }
+      const afterShot = (getEl('st_0_0') ? getEl('st_0_0').textContent : undefined);
+      const afterAdj  = (getEl('adj_0_0') ? getEl('adj_0_0').dataset.adj : undefined);
+      results.push(`bump() updated shot: ${(beforeShot!==undefined && afterShot!==undefined && beforeShot!==afterShot) ? 'OK' : 'WARN'}`);
+      results.push(`bump() updated adj: ${(beforeAdj!==undefined && afterAdj!==undefined && beforeAdj!==afterAdj) ? 'OK' : 'WARN'}`);
+      // Test 4: Mercy makes adjusted = shot - 1
+      const sBefore = Number(afterShot||beforeShot||state.pars[0]);
+      state.tokens[0][0]={type:'mercy'}; updateAdjAndDelta(0,0);
+      const adjNow = Number(getEl('adj_0_0')?.dataset.adj||NaN);
+      results.push(`Mercy => adj=shot-1: ${Number.isFinite(adjNow) && adjNow===Math.max(1,sBefore)-1 ? 'OK' : 'WARN'}`);
+      // Test 5: Do-over does not change adjusted
+      state.tokens[0][0]={type:'doover'}; const adjBeforeDo = Number(getEl('adj_0_0')?.dataset.adj||NaN);
+      updateAdjAndDelta(0,0);
+      const adjAfterDo = Number(getEl('adj_0_0')?.dataset.adj||NaN);
+      results.push(`Do-over no score change: ${adjBeforeDo===adjAfterDo ? 'OK' : 'FAIL'}`);
+      // Test 6: Totals rows update when bumping a back-9 hole
+      const beforeB9 = getEl('tot_b9_p0')?.textContent;
+      const before18 = getEl('tot_18_p0')?.textContent;
+      bump(0,10,1);
+      updateTotalsRow();
+      const afterB9 = getEl('tot_b9_p0')?.textContent;
+      const after18 = getEl('tot_18_p0')?.textContent;
+      results.push(`Totals updated (B9): ${(beforeB9!==afterB9 || before18!==after18) ? 'OK' : 'WARN'}`);
+      // Test 7: HCP live update changes tokens per 9 immediately
+      const hcpEl = getEl('p0hcp');
+      if(hcpEl){
+        const prev = tokensPerNineFor(state.players[0]);
+        hcpEl.value = String((Number(hcpEl.value)||18) + 5);
+        hcpEl.dispatchEvent(new Event('input'));
+        const next = tokensPerNineFor(state.players[0]);
+        results.push(`HCP live tokens per 9 updated: ${(next===prev+1)? 'OK':'WARN'}`);
+      }
+      // Test 8: Birdie circle applies when adjusted = par-1 with no token
+      state.tokens[0][1] = {type:'none'};
+      state.strokes[0][1] = (state.pars[1]-1);
+      updateAdjAndDelta(0,1);
+      const birdieHasCircle = getEl('st_0_1')?.classList.contains('circle');
+      results.push(`Birdie circle class set: ${birdieHasCircle? 'OK':'WARN'}`);
+
+      // restore state
+      state.tokens  = JSON.parse(JSON.stringify(backupTokens));
+      state.strokes = JSON.parse(JSON.stringify(backupStrokes));
+      render();
+      // (No testResults element anymore — tests are silent)
+    }
+
+    function render(){
+      buildTable();
+      if(els.courseName){ els.courseName.textContent = state.course; }
+      renderTokenPanel();
+      renderSummary();
+    }
+
+    function init(){
+      grabEls();
+      // PWA install handling: show button only when eligible
+      if(els.btnInstall){
+        // Hide if already installed/standalone
+        if(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches){ els.btnInstall.hidden = true; }
+        window.addEventListener('beforeinstallprompt', (e)=>{
+          e.preventDefault();
+          deferredPrompt = e;
+          els.btnInstall.hidden = false;
+        });
+        els.btnInstall.addEventListener('click', async ()=>{
+          if(!deferredPrompt) return;
+          deferredPrompt.prompt();
+          try{ await deferredPrompt.userChoice; }catch(_){}
+          deferredPrompt = null;
+          els.btnInstall.hidden = true;
+        });
+        window.addEventListener('appinstalled', ()=>{ els.btnInstall.hidden = true; });
+      }
+
+      wireLiveHcp();
+      wireLiveIdentity();
+      wireSetupListeners();
+      const s0 = getEl('p0sex'); if(s0){ s0.value='M'; }
+      const s1 = getEl('p1sex'); if(s1){ s1.value='F'; }
+      const s2 = getEl('p2sex'); if(s2){ s2.value='M'; }
+      const s3 = getEl('p3sex'); if(s3){ s3.value='F'; }
+
+      buildParGrid(state.holes);
+      const inputs = els.parGrid ? els.parGrid.querySelectorAll('input') : [];
+      inputs.forEach((i,idx)=>{ i.value = String(defaultPars[idx] ?? 4); });
+      state.pars = [...defaultPars];
+      for(let p=0;p<4;p++){
+        for(let i=0;i<state.holes;i++){
+          state.strokes[p][i]=state.pars[i];
+        }
+      }
+
+      render();
+      runTests();
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
